@@ -139,6 +139,11 @@ let cpuClubIdx = 1;
 let cupRound = 0;              /* 0 QF, 1 SF, 2 Final */
 let cupResults = [];
 let timeScale = 1;
+let difficulty = 1;            /* 0 Amateur · 1 Pro · 2 Legend */
+const DIFF_NAMES = ['AMATEUR', 'PRO', 'LEGEND'];
+const DIFF_CPU_SPEED = [0.86, 1.0, 1.14];
+const DIFF_KEEPER_PARRY = [0.42, 0.58, 0.72];
+function say(text) { if (G) { G.commentary = text; G.commentaryT = 4.5; } }
 
 const MATCH_SECONDS = { quick: 120, cup: 90 };
 let G = null;                  /* live match state */
@@ -176,6 +181,8 @@ function startMatch(pIdx, cIdx, m) {
     ball: { x: CX, y: CY, vx: 0, vy: 0, owner: null, loose: 0, spin: 0 },
     players: [], humanIdx: 4, charge: 0, charging: false,
     state: 'kickoff', stateT: 1.4, banner: '', bannerT: 0,
+    commentary: 'Welcome to Neon Bay — the harbour is buzzing tonight!', commentaryT: 5,
+    halftimeSaid: false,
     particles: [], shake: 0, flash: 0, paused: false,
     kickoffTeam: rng() < 0.5 ? 0 : 1, ended: false
   };
@@ -285,6 +292,9 @@ function onKey(code) {
   if (screen === 'select') {
     if (code === 'ArrowRight' || code === 'KeyD') { clubSel = (clubSel + 1) % CLUBS.length; sfx.click(); }
     if (code === 'ArrowLeft' || code === 'KeyA') { clubSel = (clubSel + CLUBS.length - 1) % CLUBS.length; sfx.click(); }
+    if (code === 'Digit1') { difficulty = 0; sfx.click(); }
+    if (code === 'Digit2') { difficulty = 1; sfx.click(); }
+    if (code === 'Digit3') { difficulty = 2; sfx.click(); }
     if (code === 'Escape') screen = 'menu';
     if (code === 'Enter' || code === 'Space') {
       let cpu = Math.floor(rand(0, CLUBS.length));
@@ -385,7 +395,7 @@ function doTackle(p) {
 /* ---------------- AI ---------------- */
 function aiControl(p, dt) {
   const b = G.ball, club = CLUBS[p.team === 0 ? playerClubIdx : cpuClubIdx];
-  const spdBase = 152 + club.spd * 7;
+  const spdBase = (152 + club.spd * 7) * (p.team === 1 ? DIFF_CPU_SPEED[difficulty] : 1);
   let tx = null, ty = null, speed = spdBase, wantBall = false;
   const myGoal = p.team === 0 ? LEFT_GOAL : RIGHT_GOAL;
   const atkGoal = p.team === 0 ? RIGHT_GOAL : LEFT_GOAL;
@@ -469,6 +479,7 @@ function updateMatch(dt) {
     return;
   }
   if (G.t >= G.duration && G.state === 'play') return finishMatch();
+  if (!G.halftimeSaid && G.t >= G.duration / 2) { G.halftimeSaid = true; say('HALF-TIME — ' + CLUBS[playerClubIdx].name + ' ' + G.score[0] + '–' + G.score[1] + ' ' + CLUBS[cpuClubIdx].name + '. Second half coming up!'); }
 
   /* human movement */
   const h = human();
@@ -489,6 +500,7 @@ function updateMatch(dt) {
   stepBall(dt);
   if (b.owner) G.possession[b.owner.team] += dt;
   if (G.bannerT > 0) G.bannerT -= dt;
+  if (G.commentaryT > 0) G.commentaryT -= dt;
   if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 9);
   if (G.flash > 0) G.flash = Math.max(0, G.flash - dt * 2.4);
   G.particles = G.particles.filter((pt) => (pt.life -= dt) > 0);
@@ -547,10 +559,11 @@ function stepBall(dt) {
   /* goalkeeper parry */
   G.players.forEach((p) => {
     if (p.role !== 'GK' || b.owner) return;
-    if (dist2(p.x, p.y, b.x, b.y) < 30 * 30 && Math.abs(b.vx) > 60 && rng() < 0.58) {
+    if (dist2(p.x, p.y, b.x, b.y) < 30 * 30 && Math.abs(b.vx) > 60 && rng() < (p.team === 1 ? DIFF_KEEPER_PARRY[difficulty] : 0.58)) {
       const dir = p.team === 0 ? 1 : -1;
       looseBall(dir * rand(180, 320), rand(-260, 260), 0.35);
       sfx.save(); burst(b.x, b.y, '#ffffff', 8);
+      say(fmtClock() + ' — What a save! The ' + CLUBS[p.team === 0 ? playerClubIdx : cpuClubIdx].name + ' keeper claws it away!');
     }
   });
   /* posts and lines */
@@ -591,6 +604,7 @@ function onGoal(team) {
   G.players.forEach((p) => { if (p.team === team) p.celebrate = 1.6; });
   burst(G.ball.x, G.ball.y, team === 0 ? CLUBS[playerClubIdx].home : CLUBS[cpuClubIdx].home, 42);
   burst(G.ball.x, G.ball.y, '#ffe066', 26);
+  say(fmtClock() + ' — GOAL! ' + CLUBS[team === 0 ? playerClubIdx : cpuClubIdx].name + ' strike, and the harbour erupts!');
   sfx.goal(); sfx.crowd();
 }
 function finishMatch() {
@@ -857,6 +871,11 @@ function drawHUD() {
     ctx.restore();
   }
   if (G.state === 'kickoff' && G.stateT > 0) text('KICK OFF', CX, PITCH.y + PITCH.h + 34, 20, '#9fd8ff');
+  /* live commentary ticker across the bottom of the pitch */
+  ctx.fillStyle = 'rgba(3,12,22,.78)'; ctx.fillRect(PITCH.x, PITCH.y + PITCH.h - 26, PITCH.w, 26);
+  ctx.fillStyle = '#ff5252'; ctx.fillRect(PITCH.x, PITCH.y + PITCH.h - 26, 10, 26);
+  text('🎙  ' + G.commentary, PITCH.x + 22, PITCH.y + PITCH.h - 13, 15, '#ffe9a8', 'left');
+  text(DIFF_NAMES[difficulty] + ' · ' + (mode === MODE.CUP ? 'NEON BAY CUP' : 'QUICK MATCH'), PITCH.x + PITCH.w - 14, PITCH.y + PITCH.h - 13, 13, '#9fd8ff', 'right');
   if (G.paused) {
     ctx.fillStyle = 'rgba(2,10,18,.66)'; ctx.fillRect(0, 0, W, H);
     text('PAUSED', CX, CY - 20, 54, '#ffffff');
@@ -920,12 +939,20 @@ function drawSelect() {
     text(label, CX - 190, y, 16, '#9fd8ff', 'left');
     for (let i = 0; i < 10; i++) { ctx.fillStyle = i < v ? '#2ee6a8' : 'rgba(255,255,255,.16)'; ctx.fillRect(CX - 60 + i * 26, y - 7, 20, 14); }
   };
-  stat('ATTACK', c.att, 540); stat('DEFENCE', c.def, 580); stat('PACE', c.spd, 620);
+  stat('ATTACK', c.att, 530); stat('DEFENCE', c.def, 566); stat('PACE', c.spd, 602);
+  text('DIFFICULTY — press 1 / 2 / 3', CX, 630, 15, '#9fd8ff');
+  DIFF_NAMES.forEach((n, i) => {
+    const x = CX - 150 + i * 110;
+    ctx.fillStyle = i === difficulty ? '#ffe066' : 'rgba(10,38,58,.9)';
+    rr(x, 642, 100, 32, 10); ctx.fill();
+    ctx.strokeStyle = i === difficulty ? '#ffe066' : '#1d5f86'; ctx.lineWidth = 2; rr(x, 642, 100, 32, 10); ctx.stroke();
+    text(n, x + 50, 658, 15, i === difficulty ? '#12222e' : '#e8f4ff');
+  });
   CLUBS.forEach((o, i) => {
     const x = CX - 350 + i * 100;
     ctx.globalAlpha = i === clubSel ? 1 : 0.45;
-    ctx.fillStyle = o.home; rr(x, 668, 78, 44, 9); ctx.fill();
-    text(o.short, x + 39, 691, 15, '#12222e');
+    ctx.fillStyle = o.home; rr(x, 700, 78, 44, 9); ctx.fill();
+    text(o.short, x + 39, 723, 15, '#12222e');
     ctx.globalAlpha = 1;
   });
 }
@@ -940,9 +967,18 @@ function drawOver() {
   const poss = G.possession[0] + G.possession[1];
   const pct = poss > 0 ? Math.round((G.possession[0] / poss) * 100) : 50;
   text('Possession ' + pct + '% – ' + (100 - pct) + '%      Shots ' + G.shots[0] + ' – ' + G.shots[1], CX, 316, 19, '#e8f4ff');
+  /* full-time stat bars */
+  const bar = (label, v0, v1, y) => {
+    text(label, CX - 260, y, 15, '#9fd8ff', 'left');
+    ctx.fillStyle = 'rgba(255,255,255,.16)'; rr(CX - 150, y - 8, 300, 16, 8); ctx.fill();
+    ctx.fillStyle = CLUBS[playerClubIdx].home; rr(CX - 150, y - 8, 300 * v0 / (v0 + v1 || 1), 16, 8); ctx.fill();
+    text(v0 + ' – ' + v1, CX + 170, y, 15, '#ffffff', 'left');
+  };
+  bar('POSSESSION', pct, 100 - pct, 352);
+  bar('SHOTS', G.shots[0], G.shots[1], 384);
   if (mode === MODE.CUP) {
     cupResults.forEach((r, i) => {
-      text(['QF', 'SF', 'F'][r.round] + '  vs ' + CLUBS[r.opp].name + '   ' + r.score[0] + '–' + r.score[1] + (r.won ? '   ✓' : ''), CX, 372 + i * 34, 18, r.won ? '#2ee6a8' : '#ff8a80');
+      text(['QF', 'SF', 'F'][r.round] + '  vs ' + CLUBS[r.opp].name + '   ' + r.score[0] + '–' + r.score[1] + (r.won ? '   ✓' : ''), CX, 424 + i * 34, 18, r.won ? '#2ee6a8' : '#ff8a80');
     });
     if (G.nextCupOpponent !== undefined && won) text('Press Enter — the next round awaits!', CX, 520, 24, '#ffe066');
     else if (!won) text('The cup run ends here. Press Enter for the menu.', CX, 520, 20, '#9fd8ff');
@@ -1064,6 +1100,8 @@ requestAnimationFrame(frame);
     G.ball.x = PITCH.x + PITCH.w + 18; G.ball.y = CY + 16; G.ball.owner = null;
     G.state = 'goal'; G.stateT = 2.0;
     G.banner = 'GOAL!  HARBOR STRIKERS'; G.bannerT = 2.0; G.flash = 0.4;
+    G.commentary = '63′ — GOAL! Harbor Strikers curl one into the top corner and the harbour erupts!';
+    G.commentaryT = 5;
     G.players.forEach((p) => { if (p.team === 0) p.celebrate = 1.6; });
     for (let i = 0; i < 46; i++) {
       G.particles.push({ x: 900 + (i * 53) % 300, y: 200 + (i * 97) % 260, vx: 0, vy: 0, life: 5, color: ['#ffd166', '#2ee6a8', '#ff6b6b', '#ffffff'][i % 4], r: 3 + (i % 3) });
