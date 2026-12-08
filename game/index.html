@@ -79,12 +79,12 @@ const RIGHT_GOAL = { x: PITCH.x + PITCH.w, y: CY - GOAL_W / 2 };
 const CLUBS = [
   { name: 'Harbor Strikers', short: 'HAR', home: '#ffcf3f', away: '#20303c', trim: '#12222e', att: 8, def: 7, spd: 8 },
   { name: 'Coral City FC',   short: 'COR', home: '#ff6b6b', away: '#ffffff', trim: '#7a1f1f', att: 7, def: 7, spd: 7 },
-  { name: 'Neon Bay United', short: 'NEO', home: '#2ee6a8', away: '#0c2b3a', trim: '#063',    att: 9, def: 6, spd: 9 },
-  { name: 'Portside Rovers', short: 'POR', home: '#4dabff', away: '#0e1e33', trim: '#0a2c52', att: 6, def: 9, spd: 6 },
-  { name: 'Lighthouse Athletic', short: 'LIG', home: '#f4f6f8', away: '#274156', trim: '#c33', att: 7, def: 8, spd: 6 },
-  { name: 'Tidewater Kings', short: 'TID', home: '#b388ff', away: '#241239', trim: '#ffd54f', att: 8, def: 8, spd: 7 },
-  { name: 'Anchor Town',     short: 'ANC', home: '#ff9f43', away: '#33200c', trim: '#5d3400', att: 6, def: 6, spd: 9 },
-  { name: 'Fog Pier Wanderers', short: 'FOG', home: '#90a4ae', away: '#10181d', trim: '#37474f', att: 7, def: 9, spd: 5 }
+  { name: 'Neon Bay United', short: 'NEO', home: '#2ee6a8', away: '#fdfdfd', trim: '#0a7a54', att: 9, def: 6, spd: 9 },
+  { name: 'Portside Rovers', short: 'POR', home: '#4dabff', away: '#ffe9a8', trim: '#0a2c52', att: 6, def: 9, spd: 6 },
+  { name: 'Lighthouse Athletic', short: 'LIG', home: '#f4f6f8', away: '#ffb3c1', trim: '#c33', att: 7, def: 8, spd: 6 },
+  { name: 'Tidewater Kings', short: 'TID', home: '#b388ff', away: '#f3e5f5', trim: '#ffd54f', att: 8, def: 8, spd: 7 },
+  { name: 'Anchor Town',     short: 'ANC', home: '#ff9f43', away: '#fff3e0', trim: '#5d3400', att: 6, def: 6, spd: 9 },
+  { name: 'Fog Pier Wanderers', short: 'FOG', home: '#90a4ae', away: '#eceff1', trim: '#37474f', att: 7, def: 9, spd: 5 }
 ];
 
 /* ---------------- audio: tiny synthesized kit ---------------- */
@@ -692,21 +692,45 @@ function fmtClock() {
 }
 
 function drawPitch() {
-  /* striped grass */
-  for (let i = 0; i < 12; i++) {
-    ctx.fillStyle = i % 2 ? '#0e7a3c' : '#0b6e35';
-    ctx.fillRect(PITCH.x + (PITCH.w / 12) * i, PITCH.y, PITCH.w / 12, PITCH.h);
-  }
-  ctx.fillStyle = '#083f22';
-  ctx.fillRect(0, 0, W, PITCH.y); ctx.fillRect(0, PITCH.y + PITCH.h, W, H - PITCH.y - PITCH.h);
-  ctx.fillRect(0, 0, PITCH.x, H); ctx.fillRect(PITCH.x + PITCH.w, 0, W - PITCH.x - PITCH.w, H);
-  /* crowd dots in the stands */
-  for (let i = 0; i < 260; i++) {
-    const sx = ((i * 173) % 1200) + 20, sy = ((i * 97) % 60) + 12;
-    ctx.fillStyle = ['#ffd166', '#ef476f', '#8ecae6', '#ffffff'][i % 4];
-    ctx.globalAlpha = 0.5; ctx.fillRect(sx, i % 2 ? sy : H - sy - 4, 4, 4);
+  /* night stands: two tiers of crowd with ad boards between them */
+  ctx.fillStyle = '#04101d'; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 650; i++) {
+    const sx = ((i * 389) % 1240), sy = ((i * 211) % 64) + 6;
+    const top = i % 3 !== 0;
+    ctx.fillStyle = ['#ffd166', '#ef476f', '#8ecae6', '#f1fa8c', '#ffffff'][i % 5];
+    ctx.globalAlpha = 0.20 + ((i * 7) % 10) * 0.04;
+    ctx.fillRect(sx, top ? sy : H - sy - 5, 4, 4);
   }
   ctx.globalAlpha = 1;
+  /* ad boards */
+  const boards = ['NEON BAY CUP', 'HARBOR STRIKERS', 'BAY RADIO 98.1', 'PIER 9 COFFEE', 'TIDELINE BOATS', 'NEON BAY CUP'];
+  boards.forEach((s, i) => {
+    const bw = W / boards.length;
+    ctx.fillStyle = i % 2 ? '#0d2f4d' : '#123c5e';
+    ctx.fillRect(i * bw + 2, PITCH.y - 34, bw - 4, 26);
+    ctx.fillRect(i * bw + 2, PITCH.y + PITCH.h + 8, bw - 4, 26);
+    text(s, i * bw + bw / 2, PITCH.y - 21, 13, '#9fd8ff');
+    text(s, i * bw + bw / 2, PITCH.y + PITCH.h + 21, 13, '#9fd8ff');
+  });
+  /* striped grass with a mown sheen and worn patches */
+  for (let i = 0; i < 12; i++) {
+    ctx.fillStyle = i % 2 ? '#0f7d3e' : '#0b6e35';
+    ctx.fillRect(PITCH.x + (PITCH.w / 12) * i, PITCH.y, PITCH.w / 12, PITCH.h);
+  }
+  const sheen = ctx.createRadialGradient(CX, CY, 80, CX, CY, 720);
+  sheen.addColorStop(0, 'rgba(255,255,220,0.13)'); sheen.addColorStop(1, 'rgba(0,0,0,0.20)');
+  ctx.fillStyle = sheen; ctx.fillRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h);
+  for (let i = 0; i < 260; i++) {
+    ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.05)' : 'rgba(0,40,16,0.16)';
+    ctx.fillRect(PITCH.x + ((i * 331) % PITCH.w), PITCH.y + ((i * 197) % PITCH.h), 3, 2);
+  }
+  /* floodlight cones from the four corners */
+  [[PITCH.x - 30, PITCH.y - 40], [PITCH.x + PITCH.w + 30, PITCH.y - 40], [PITCH.x - 30, PITCH.y + PITCH.h + 40], [PITCH.x + PITCH.w + 30, PITCH.y + PITCH.h + 40]].forEach(([fx, fy]) => {
+    const g = ctx.createRadialGradient(fx, fy, 8, fx, fy, 260);
+    g.addColorStop(0, 'rgba(255,246,190,0.16)'); g.addColorStop(1, 'rgba(255,246,190,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(fx, fy, 260, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff7ae'; ctx.beginPath(); ctx.arc(fx, fy, 7, 0, Math.PI * 2); ctx.fill();
+  });
   /* lines */
   ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3;
   ctx.strokeRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h);
@@ -743,18 +767,25 @@ function drawPlayer(p) {
     ctx.fillStyle = '#ffe066';
     ctx.beginPath(); ctx.moveTo(p.x - 6, p.y - 30); ctx.lineTo(p.x + 6, p.y - 30); ctx.lineTo(p.x, p.y - 22); ctx.closePath(); ctx.fill();
   }
-  /* body */
+  /* body: shirt, shorts band and socks in club colours */
   const run = Math.sin(performance.now() / 90 + p.num * 3 + p.x * 0.05) * (Math.hypot(p.vx, p.vy) > 20 ? 1 : 0.2);
   ctx.fillStyle = kit;
-  ctx.beginPath(); ctx.arc(p.x, p.y, 13, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = club.trim; ctx.lineWidth = 3; ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,.85)';
-  ctx.fillRect(p.x - 13, p.y - 2 + run * 0.4, 26, 3);
-  /* head */
+  ctx.fillStyle = club.trim;
+  ctx.beginPath(); ctx.arc(p.x, p.y + 5, 14, 0.15 * Math.PI, 0.85 * Math.PI); ctx.lineTo(p.x, p.y + 5); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.9)';
+  ctx.fillRect(p.x - 14, p.y - 3 + run * 0.4, 28, 3.4);
+  /* boots in the facing direction */
+  ctx.fillStyle = '#14181c';
+  const bx = Math.cos(p.face), by = Math.sin(p.face);
+  ctx.beginPath(); ctx.arc(p.x + bx * 13 - by * 5, p.y + by * 13 + bx * 5 + run, 3.4, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(p.x + bx * 13 + by * 5, p.y + by * 13 - bx * 5 - run, 3.4, 0, Math.PI * 2); ctx.fill();
+  /* head, worn high with a hair cap */
   ctx.fillStyle = '#f2c09a';
-  ctx.beginPath(); ctx.arc(p.x, p.y - 3, 6.5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(p.x, p.y - 8, 6.2, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#263238';
-  ctx.beginPath(); ctx.arc(p.x, p.y - 6, 6.5, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(p.x, p.y - 10.5, 6.2, Math.PI, Math.PI * 2); ctx.fill();
   if (p.role === 'GK') {
     ctx.fillStyle = '#111'; ctx.fillRect(p.x - 15, p.y - 4, 4, 9); ctx.fillRect(p.x + 11, p.y - 4, 4, 9);
   }
@@ -768,6 +799,14 @@ function drawPlayer(p) {
 
 function drawBall() {
   const b = G.ball;
+  /* motion trail on driven balls */
+  const spd = Math.hypot(b.vx, b.vy);
+  if (!b.owner && spd > 200) {
+    for (let i = 1; i <= 3; i++) {
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.20 - i * 0.055) + ')';
+      ctx.beginPath(); ctx.arc(b.x - b.vx * 0.028 * i, b.y - b.vy * 0.028 * i, 8.5 - i * 1.4, 0, Math.PI * 2); ctx.fill();
+    }
+  }
   ctx.fillStyle = 'rgba(0,0,0,.3)';
   ctx.beginPath(); ctx.ellipse(b.x, b.y + 7, 8, 3.4, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#ffffff';
@@ -782,10 +821,14 @@ function drawBall() {
 
 function drawHUD() {
   const a = CLUBS[playerClubIdx], b = CLUBS[cpuClubIdx];
-  ctx.fillStyle = 'rgba(4,20,34,.88)'; rr(CX - 250, 16, 500, 56, 12); ctx.fill();
-  ctx.strokeStyle = '#1d5f86'; ctx.lineWidth = 2; rr(CX - 250, 16, 500, 56, 12); ctx.stroke();
-  ctx.fillStyle = a.home; rr(CX - 238, 28, 34, 32, 6); ctx.fill();
-  ctx.fillStyle = b.away; rr(CX + 204, 28, 34, 32, 6); ctx.fill();
+  const hg = ctx.createLinearGradient(0, 12, 0, 76);
+  hg.addColorStop(0, 'rgba(10,44,70,.95)'); hg.addColorStop(1, 'rgba(3,16,28,.95)');
+  ctx.fillStyle = hg; rr(CX - 258, 14, 516, 60, 13); ctx.fill();
+  ctx.strokeStyle = '#2ee6a8'; ctx.lineWidth = 2; rr(CX - 258, 14, 516, 60, 13); ctx.stroke();
+  ctx.fillStyle = a.home; rr(CX - 246, 27, 38, 34, 7); ctx.fill();
+  ctx.strokeStyle = a.trim; ctx.lineWidth = 2; rr(CX - 246, 27, 38, 34, 7); ctx.stroke();
+  ctx.fillStyle = b.away; rr(CX + 208, 27, 38, 34, 7); ctx.fill();
+  ctx.strokeStyle = b.trim; ctx.lineWidth = 2; rr(CX + 208, 27, 38, 34, 7); ctx.stroke();
   text(a.short, CX - 186, 45, 24, '#ffffff', 'left');
   text(String(G.score[0]), CX - 34, 45, 30, '#ffe066');
   text('–', CX, 45, 26, '#9fd8ff');
@@ -793,17 +836,19 @@ function drawHUD() {
   text(b.short, CX + 186, 45, 24, '#ffffff', 'right');
   ctx.fillStyle = 'rgba(4,20,34,.88)'; rr(CX - 52, 74, 104, 26, 8); ctx.fill();
   text(fmtClock(), CX, 87, 17, '#2ee6a8');
-  text(mode === MODE.CUP ? ['QUARTER-FINAL', 'SEMI-FINAL', 'THE FINAL'][cupRound] : 'QUICK MATCH', 86, 34, 15, '#9fd8ff', 'left');
+  ctx.fillStyle = 'rgba(4,20,34,.82)'; rr(58, 20, 218, 28, 8); ctx.fill();
+  text(mode === MODE.CUP ? ['QUARTER-FINAL', 'SEMI-FINAL', 'THE FINAL'][cupRound] : 'QUICK MATCH', 68, 34, 15, '#9fd8ff', 'left');
   const poss = G.possession[0] + G.possession[1];
   const pct = poss > 0 ? Math.round((G.possession[0] / poss) * 100) : 50;
-  text('Possession ' + pct + '% · Shots ' + G.shots[0] + '–' + G.shots[1], W - 86, 34, 14, '#9fd8ff', 'right');
+  ctx.fillStyle = 'rgba(4,20,34,.82)'; rr(W - 330, 20, 272, 28, 8); ctx.fill();
+  text('Possession ' + pct + '% · Shots ' + G.shots[0] + '–' + G.shots[1], W - 68, 34, 14, '#9fd8ff', 'right');
   /* charge bar */
   const h = human();
   if (G.charging && G.ball.owner === h) {
     ctx.fillStyle = 'rgba(0,0,0,.5)'; rr(h.x - 30, h.y + 24, 60, 8, 4); ctx.fill();
     ctx.fillStyle = G.charge > 0.8 ? '#ff5252' : '#ffe066'; rr(h.x - 30, h.y + 24, 60 * G.charge, 8, 4); ctx.fill();
   }
-  if (G.flash > 0) { ctx.fillStyle = 'rgba(255,224,102,' + (G.flash * 0.25) + ')'; ctx.fillRect(0, 0, W, H); }
+  if (G.flash > 0) { ctx.fillStyle = 'rgba(255,224,102,' + (G.flash * 0.12) + ')'; ctx.fillRect(0, 0, W, H); }
   if (G.bannerT > 0) {
     ctx.save();
     ctx.translate(CX, 170); ctx.scale(1 + (2.2 - G.bannerT) * 0.06, 1 + (2.2 - G.bannerT) * 0.06);
@@ -839,7 +884,14 @@ function drawBackdrop(title, sub) {
   text(sub, CX, 168, 20, '#9fd8ff');
 }
 function drawMenu() {
-  drawBackdrop('HARBOR STRIKERS', 'NEON BAY CUP · 5-a-side arcade soccer · 8 harbour clubs');
+  drawPitch();
+  ctx.fillStyle = 'rgba(3,12,22,.56)'; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.shadowColor = '#ffe066'; ctx.shadowBlur = 34;
+  text('HARBOR STRIKERS', CX, 118, 62, '#ffe066');
+  ctx.restore();
+  text('NEON BAY CUP · 5-a-side arcade soccer · 8 harbour clubs', CX, 168, 20, '#9fd8ff');
+  text('★ ★ ★', CX, 196, 20, '#2ee6a8');
   const items = ['⚽  QUICK MATCH — one 2-minute game', '🏆  NEON BAY CUP — quarter-final, semi, final', '🎯  PENALTY SHOOTOUT — best of five, sudden death'];
   items.forEach((s, i) => {
     const y = 268 + i * 78;
@@ -1004,13 +1056,18 @@ requestAnimationFrame(frame);
   cupRound = 1;
   if (shot === 'play') {
     G.t = G.duration * 0.62; G.score = [2, 1]; G.shots = [6, 4]; G.possession = [38, 24];
-    const spots = [[210, 300], [330, 520], [430, 240], [560, 430], [700, 380], [1010, 330], [900, 540], [880, 230], [760, 470], [640, 300]];
+    const spots = [[210, 300], [330, 520], [430, 240], [560, 430], [1080, 380], [1010, 330], [900, 540], [880, 230], [760, 470], [640, 300]];
     G.players.forEach((p, i) => { p.x = spots[i][0]; p.y = spots[i][1]; p.face = p.team === 0 ? 0.3 : Math.PI - 0.3; });
+    /* freeze the goal moment: ball in the net, scorer's team celebrating, confetti in the air */
     const fw = G.players[4];
-    giveBall(fw); fw.x = 690; fw.y = 372;
-    setHuman(4);
-    if (TEST_MODE) G.players.forEach((p) => { p.human = false; });
-    G.state = 'play';
+    fw.x = 1064; fw.y = 372;
+    G.ball.x = PITCH.x + PITCH.w + 18; G.ball.y = CY + 16; G.ball.owner = null;
+    G.state = 'goal'; G.stateT = 2.0;
+    G.banner = 'GOAL!  HARBOR STRIKERS'; G.bannerT = 2.0; G.flash = 0.4;
+    G.players.forEach((p) => { if (p.team === 0) p.celebrate = 1.6; });
+    for (let i = 0; i < 46; i++) {
+      G.particles.push({ x: 900 + (i * 53) % 300, y: 200 + (i * 97) % 260, vx: 0, vy: 0, life: 5, color: ['#ffd166', '#2ee6a8', '#ff6b6b', '#ffffff'][i % 4], r: 3 + (i % 3) });
+    }
     screen = 'play';
     return;
   }
